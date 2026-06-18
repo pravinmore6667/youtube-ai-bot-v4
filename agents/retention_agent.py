@@ -14,15 +14,23 @@ async def optimize_retention(script: str) -> str:
     if "[Optimized for Retention]" in script:
         return script
 
+    words = script.split()
+    word_count = len(words)
+
+    # 150 words per minute -> ~75 words per 30 seconds
+    target_interrupt_count = max(1, word_count // 75)
+
     prompt = f"""
 You are a YouTube Retention Optimization Engine.
 Your task is to deeply rewrite the following script to maximize watch time, session duration, and replay value.
-Apply the following retention strategies:
+The script currently has {word_count} words.
+
+Apply the following retention strategies explicitly:
 1. Insert "curiosity loops" (e.g., teasing a massive reveal for later in the video).
-2. Insert "[Pattern Interrupt]" or "[Visual Hook]" markers where pacing slows down (every 20-40 seconds).
+2. Programmatically insert exactly {target_interrupt_count} "[Pattern Interrupt]" or "[Visual Hook]" markers spaced evenly throughout the script (roughly every 75 words or 30 seconds).
 3. Enhance emotional transitions between points.
 4. Add dopamine spikes (exciting phrasing, high energy words).
-5. Remove any boring, generic, or robotic fluff.
+5. Aggressively remove any boring, generic, or robotic fluff. Do not use AI-sounding transitions like "In today's digital landscape" or "Welcome back".
 
 Do not output any reasoning or conversational text. Output ONLY the optimized script.
 

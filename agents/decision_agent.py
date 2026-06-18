@@ -20,10 +20,12 @@ Based on the current topic/niche: "{topic_or_niche}"
 
 You need to make real autonomous decisions. Consider:
 - Upload timing based on general US/Global peak engagement times for this niche.
-- Video length (in seconds) tailored to maximize retention for this specific topic (usually between 300 and 600 seconds).
+- Video length (in seconds) tailored to maximize retention for this specific topic. For long-form videos, this MUST be enforced to 300-420 seconds (correlating to roughly 800-1200 words).
 - Editing pacing (e.g. "Fast-paced, cut every 2 seconds", "Moderate, emphasize emotion").
 - A highly clickable title.
 - A strong thumbnail concept.
+- The best AI provider to use.
+- The best niche expansion/sub-niche to target.
 
 Return a valid JSON object strictly matching this schema:
 {{
@@ -31,7 +33,9 @@ Return a valid JSON object strictly matching this schema:
     "thumbnail_concept": str,
     "upload_timing": str (e.g., "17:00 UTC"),
     "target_length": int (in seconds),
-    "pacing": str
+    "pacing": str,
+    "best_provider": str,
+    "niche_expansion": str
 }}
 """
 
@@ -52,7 +56,9 @@ Return a valid JSON object strictly matching this schema:
         result = {"title": context}
 
     result["upload_timing"] = "17:00 UTC"
-    result["target_length"] = 420
+    result["target_length"] = 360  # Default to ~6 mins for 800-1200 words
     result["pacing"] = "Fast-paced, pattern interrupt every 15s"
     result["thumbnail_concept"] = f"Shocking revelation about {topic_or_niche}"
+    result["best_provider"] = "gemini"
+    result["niche_expansion"] = "Broader appeal"
     return result

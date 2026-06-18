@@ -83,11 +83,20 @@ async def get_channel_memory(channel_id: str) -> Dict[str, Any]:
 
     if client:
         try:
-            collection = client.get_collection(name=f"memory_{channel_id}")
+            collection = client.get_or_create_collection(name=f"memory_{channel_id}")
             result = collection.get(ids=["latest_aggregate_memory"])
             if result and result.get("documents") and len(result["documents"]) > 0:
                 doc = result["documents"][0]
                 memory = json.loads(doc)
+
+                # Ensure enterprise unique styles are tracked
+                if "unique_personality" not in memory:
+                    memory["unique_personality"] = f"{channel_id} specific persona"
+                if "storytelling_structure" not in memory:
+                    memory["storytelling_structure"] = "Hook -> Context -> Conflict -> Resolution"
+                if "viral_hooks" not in memory:
+                    memory["viral_hooks"] = []
+
                 log.info(f"Retrieved real vector memory for channel: {channel_id}")
                 return {**default_memory, **memory}
         except Exception as e:

@@ -61,6 +61,10 @@ async def generate_intelligent_thumbnail(topic: Dict[str, Any]) -> str:
 
     topic_title = topic.get("title", "Untitled")
 
+    # Explicitly set the provider priority list
+    multi_provider_fallback = ["flux", "sdxl", "comfyui", "pollinations"]
+    topic["thumbnail_providers"] = multi_provider_fallback
+
     # 1. Simulate an intelligence phase before generation
     prompt = f"""
 You are an Enterprise Thumbnail AI.

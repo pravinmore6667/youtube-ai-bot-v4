@@ -5,6 +5,8 @@ import numpy as np
 import pickle
 from typing import Dict, Any
 from sklearn.ensemble import RandomForestRegressor
+from pytrends.request import TrendReq
+import praw
 from xgboost import XGBRegressor
 from router.ai_router import ask_json
 from utils.logger import get_logger
@@ -101,19 +103,67 @@ class TrueMLScorer:
 
 ml_scorer = TrueMLScorer()
 
+def scrape_reddit_trends(topic: str) -> str:
+    """Fetch hot/rising topics for the given niche from Reddit."""
+    try:
+        reddit = praw.Reddit(
+            client_id=os.getenv("REDDIT_CLIENT_ID", "dummy_client"),
+            client_secret=os.getenv("REDDIT_CLIENT_SECRET", "dummy_secret"),
+            user_agent="YouTubeAI/1.0"
+        )
+        # Search for the topic across subreddits
+        subreddits = reddit.subreddit("all").search(topic, limit=3)
+        trends = []
+        for submission in subreddits:
+            trends.append(f"Title: {submission.title} | Score: {submission.score}")
+
+        if trends:
+            return " | ".join(trends)
+        return "Medium" # Default if no strong trends found
+    except Exception as e:
+        log.warning(f"Reddit scraping failed: {e}")
+        return "Medium"
+
+def fetch_google_trends(topic: str) -> str:
+    """Determine trend momentum using Google Trends."""
+    try:
+        pytrends = TrendReq(hl='en-US', tz=360)
+        # We need a keyword list, so we'll just use the topic string itself
+        kw_list = [topic[:100]] # Limit to 100 chars
+        pytrends.build_payload(kw_list, cat=0, timeframe='now 7-d', geo='', gprop='')
+        data = pytrends.interest_over_time()
+
+        if not data.empty and len(data) > 0:
+            latest = data.iloc[-1][kw_list[0]]
+            avg = data[kw_list[0]].mean()
+            if latest > avg * 1.5:
+                return "High"
+            elif latest < avg * 0.5:
+                return "Low"
+            return "Medium"
+        return "Medium"
+    except Exception as e:
+        log.warning(f"Google Trends fetch failed: {e}")
+        return "High" # Default to high if error to encourage generation
+
+
 async def analyze_viral_potential(topic: str, script: str) -> Dict[str, Any]:
     """
     Predict viral potential, analyze trending competitors implicitly,
     score CTR probability, score emotional engagement, replay value,
     and retention. Calculate trend momentum.
     """
+
+    trend_momentum = fetch_google_trends(topic)
+    competition_density = scrape_reddit_trends(topic)
+
     prompt = f"""
 You are a highly advanced YouTube Viral Prediction Engine.
 Your task is to deeply analyze the following video topic and script outline and predict its viral potential.
 You must factor in:
 - Viral probability
-- Trend momentum
-- Competition density
+- Trend momentum (Google Trends: {trend_momentum})
+- Competition density (Reddit insights: {competition_density})
 - Emotional impact
 - Replay probability
 - CTR probability

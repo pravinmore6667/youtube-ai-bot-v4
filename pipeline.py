@@ -115,9 +115,9 @@ def run(manual_topic: str = None) -> dict:
                 agent_done(job_id, "StrategyAgent", summary=manual_topic)
             else:
                 import asyncio
-                def _run_pick_topic(*args, **kwargs):
-                    return asyncio.run(pick_todays_topic(*args, **kwargs))
-                topic = _step(job_id, "StrategyAgent", _run_pick_topic, config.CHANNEL_NICHE)
+                def _run_make_autonomous_decisions(*args, **kwargs):
+                    return asyncio.run(make_autonomous_decisions(*args, **kwargs))
+                topic = _step(job_id, "DecisionAgent", _run_make_autonomous_decisions, config.CHANNEL_NICHE)
             save_checkpoint("topic", topic)
         else:
             topic = cp_topic
@@ -136,6 +136,14 @@ def run(manual_topic: str = None) -> dict:
 
         # ── 2. UNIFIED AGENT — 1 call = script + SEO + thumbnail meta ──
         if not unified:
+            log.info("🤖 Evaluating viral potential...")
+            import asyncio
+            try:
+                viral_analysis = asyncio.run(analyze_viral_potential(topic["title"], ""))
+                topic["viral_analysis"] = viral_analysis
+            except Exception as e:
+                log.warning(f"Viral analysis failed: {e}")
+
             log.info("🤖 UnifiedAgent: generating script + SEO in ONE call...")
             # unified_generate is now an async function
             import asyncio

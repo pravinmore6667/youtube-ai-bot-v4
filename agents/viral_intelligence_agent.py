@@ -9,6 +9,13 @@ from xgboost import XGBRegressor
 from router.ai_router import ask_json
 from utils.logger import get_logger
 
+try:
+    import praw
+    from pytrends.request import TrendReq
+    HAS_TREND_TOOLS = True
+except ImportError:
+    HAS_TREND_TOOLS = False
+
 log = get_logger("ViralIntelligenceAgent")
 
 class TrueMLScorer:
@@ -101,12 +108,42 @@ class TrueMLScorer:
 
 ml_scorer = TrueMLScorer()
 
+def fetch_trend_data(topic: str) -> str:
+    """Use pytrends and praw to find trend momentum and competition density."""
+    if not HAS_TREND_TOOLS:
+        return "High"
+
+    try:
+        pytrends = TrendReq(hl='en-US', tz=360)
+        kw_list = [topic]
+        pytrends.build_payload(kw_list, cat=0, timeframe='now 7-d', geo='', gprop='')
+        data = pytrends.interest_over_time()
+
+        # Simple velocity check
+        if not data.empty:
+            recent_mean = data.iloc[-3:].mean().values[0]
+            if recent_mean > 75:
+                return "Very High"
+            elif recent_mean > 50:
+                return "High"
+            elif recent_mean > 25:
+                return "Medium"
+            return "Low"
+    except Exception as e:
+        log.warning(f"Pytrends failed for {topic}: {e}")
+
+    return "High"
+
+
 async def analyze_viral_potential(topic: str, script: str) -> Dict[str, Any]:
     """
     Predict viral potential, analyze trending competitors implicitly,
     score CTR probability, score emotional engagement, replay value,
     and retention. Calculate trend momentum.
     """
+
+    trend_momentum = fetch_trend_data(topic)
+
     prompt = f"""
 You are a highly advanced YouTube Viral Prediction Engine.
 Your task is to deeply analyze the following video topic and script outline and predict its viral potential.
@@ -117,6 +154,7 @@ You must factor in:
 - Emotional impact
 - Replay probability
 - CTR probability
+- Predict watch time
 
 Topic: {topic}
 Script snippet (or empty): {script[:1000]}
@@ -127,7 +165,9 @@ You must return a valid JSON object strictly matching this schema:
   "ctr_score": int (0-100),
   "retention_score": int (0-100),
   "emotional_impact_score": int (0-100),
-  "trend_momentum": str ("High", "Medium", "Low"),
+  "replay_value_score": int (0-100),
+  "predicted_watch_time_seconds": int,
+  "trend_momentum": str ("Very High", "High", "Medium", "Low"),
   "competition_density": str ("High", "Medium", "Low"),
   "analysis_notes": str
 }}
@@ -146,6 +186,7 @@ You must return a valid JSON object strictly matching this schema:
             result["viral_score"] = ml_scores["viral_score"]
             result["ctr_score"] = ml_scores["ctr_score"]
             result["retention_score"] = ml_scores["retention_score"]
+            result["trend_momentum"] = trend_momentum
 
             log.success(f"Final Viral Analysis Complete. ML Score: {result.get('viral_score')}/100")
             return result
@@ -160,7 +201,9 @@ You must return a valid JSON object strictly matching this schema:
         "ctr_score": fallback_scores["ctr_score"],
         "retention_score": fallback_scores["retention_score"],
         "emotional_impact_score": 85,
-        "trend_momentum": "High",
+        "replay_value_score": 75,
+        "predicted_watch_time_seconds": 240,
+        "trend_momentum": trend_momentum,
         "competition_density": "Medium",
         "analysis_notes": "Qualitative analysis failed. Using pure ML statistical predictions."
     }

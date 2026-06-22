@@ -18,12 +18,14 @@ async def make_autonomous_decisions(context: Any) -> Dict[str, Any]:
 You are a highly advanced Autonomous Decision Engine for a YouTube media company.
 Based on the current topic/niche: "{topic_or_niche}"
 
-You need to make real autonomous decisions. Consider:
+You need to make real autonomous decisions. Consider and return values for all of the following:
+- A highly clickable title.
+- A strong thumbnail concept.
 - Upload timing based on general US/Global peak engagement times for this niche.
 - Video length (in seconds) tailored to maximize retention for this specific topic (usually between 300 and 600 seconds).
 - Editing pacing (e.g. "Fast-paced, cut every 2 seconds", "Moderate, emphasize emotion").
-- A highly clickable title.
-- A strong thumbnail concept.
+- The best AI provider to use for generation (e.g., "Gemini", "Groq", "OpenRouter").
+- A concept for the best niche expansion to broaden the audience.
 
 Return a valid JSON object strictly matching this schema:
 {{
@@ -31,7 +33,9 @@ Return a valid JSON object strictly matching this schema:
     "thumbnail_concept": str,
     "upload_timing": str (e.g., "17:00 UTC"),
     "target_length": int (in seconds),
-    "pacing": str
+    "pacing": str,
+    "best_provider": str,
+    "niche_expansion": str
 }}
 """
 
@@ -55,4 +59,6 @@ Return a valid JSON object strictly matching this schema:
     result["target_length"] = 420
     result["pacing"] = "Fast-paced, pattern interrupt every 15s"
     result["thumbnail_concept"] = f"Shocking revelation about {topic_or_niche}"
+    result["best_provider"] = "Gemini"
+    result["niche_expansion"] = f"Broaden {topic_or_niche} to appeal to general tech enthusiasts"
     return result

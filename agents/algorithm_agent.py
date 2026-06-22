@@ -12,18 +12,24 @@ async def optimize_for_algorithm(metadata: Dict[str, Any]) -> Dict[str, Any]:
 
     prompt = f"""
 You are a YouTube Algorithm Optimization Engine.
-Your task is to rewrite the video title, description, and tags to maximize Click-Through Rate (CTR) and search ranking.
+Your task is to rewrite the video title, description, and tags to specifically maximize:
+- Click-Through Rate (CTR)
+- Retention
+- Session duration
+- Replay value
+- Returning viewers
+- Subscriber conversion
 
 Current Metadata:
 Title: {metadata.get('title')}
 Description: {metadata.get('description')}
 Tags: {metadata.get('tags')}
 
-Return a strict JSON object with the optimized values:
+Return a strict JSON object with the deeply optimized values:
 {{
-  "title": str (max 65 chars, highly clickable),
-  "description": str (SEO optimized, engaging first 2 lines),
-  "tags": [str] (list of high volume tags)
+  "title": str (max 65 chars, highly clickable and curiosity-inducing),
+  "description": str (SEO optimized, engaging first 2 lines for CTR, includes subscriber calls-to-action),
+  "tags": [str] (list of high volume, highly relevant tags)
 }}
 """
     try:

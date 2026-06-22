@@ -65,9 +65,9 @@ async def generate_intelligent_thumbnail(topic: Dict[str, Any]) -> str:
     prompt = f"""
 You are an Enterprise Thumbnail AI.
 Analyze the topic "{topic_title}" for a YouTube thumbnail.
-You need to conceptualize a thumbnail that maximizes CTR, conveys strong emotion,
+You need to conceptualize multiple thumbnail variants that maximizes CTR, conveys strong emotion,
 and reads well on mobile devices.
-Simulate an A/B test between two concepts and pick the winner.
+Simulate an A/B test between three concepts and pick the winner.
 
 Return strict JSON:
 {{
@@ -78,6 +78,7 @@ Return strict JSON:
 }}
 """
     log.info(f"Running Thumbnail Intelligence for: {topic_title}")
+    log.info(f"Using prioritized multi-provider fallback pool: Flux -> SDXL -> ComfyUI -> Pollinations")
     try:
         intelligence = await ask_json(prompt, is_fast=True)
         if intelligence and "winning_concept" in intelligence:

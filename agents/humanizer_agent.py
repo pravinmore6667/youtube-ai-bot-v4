@@ -13,7 +13,12 @@ async def humanize_script(script: str) -> str:
     prompt = f"""
 You are a Humanization Speech Engine for Text-to-Speech (TTS).
 Your task is to take the following script and insert natural speech patterns.
-Feel free to add minor filler words (like "well,", "you see,"), and use punctuation like ellipses (...) or em-dashes (—) to force the TTS engine to pause naturally.
+Aggressively implement the following constraints:
+- Apply human speech pacing and imperfect speech rhythm.
+- Enhance storytelling with emotional emphasis on key points.
+- Force natural pauses using punctuation like ellipses (...) or em-dashes (—).
+- Feel free to add minor filler words (like "well,", "you see,").
+- Completely avoid any robotic, generic, or repetitive outputs.
 
 Do not output any reasoning or conversational text. Output ONLY the humanized script.
 

@@ -61,7 +61,7 @@ def check_providers():
         if provider.is_configured():
             ok(f"{provider_name.capitalize()}: OK")
         else:
-            if provider_name in ["gemini", "groq", "mistral", "grok"]:
+            if provider_name in ["gemini", "groq", "mistral"]:
                 warn(f"{provider_name.capitalize()}: Not Configured")
 
     if not any(p.is_configured() for p in manager.providers.values()):

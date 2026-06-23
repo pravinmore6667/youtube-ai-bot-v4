@@ -17,7 +17,7 @@ python main.py --library                 → Show content library stats
 FREE-ONLY ARCHITECTURE:
   Approved: GEMINI, GROQ, CEREBRAS, OPENROUTER, POLLINATIONS, AI_HORDE
   Optional: NVIDIA (free tier)
-  Blocked:  TOGETHER, DEEPINFRA, SAMBANOVA, GROK
+  Blocked:  TOGETHER, DEEPINFRA, SAMBANOVA
 """
 
 import sys, os
@@ -53,8 +53,6 @@ def banner():
         providers.append("Groq")
     if config.MISTRAL_API_KEY and not config.MISTRAL_API_KEY.startswith("your_"):
         providers.append("Mistral")
-    if config.GROK_API_KEY and not config.GROK_API_KEY.startswith("your_"):
-        providers.append("Grok")
     if config.NVIDIA_API_KEY and not config.NVIDIA_API_KEY.startswith("your_"):
         providers.append("NVIDIA")
     if config.CEREBRAS_API_KEY and not config.CEREBRAS_API_KEY.startswith("your_"):
@@ -153,9 +151,6 @@ def _startup_self_test() -> dict:
     if C.MISTRAL_API_KEY and not C.MISTRAL_API_KEY.startswith("your_"):
         free_providers_found.append("Mistral")
         passed.append("PROVIDER: Mistral API key present")
-    if C.GROK_API_KEY and not C.GROK_API_KEY.startswith("your_"):
-        free_providers_found.append("Grok")
-        passed.append("PROVIDER: Grok API key present")
     if C.NVIDIA_API_KEY and not C.NVIDIA_API_KEY.startswith("your_"):
         free_providers_found.append("NVIDIA")
         passed.append("PROVIDER: NVIDIA API key present (optional free tier)")
@@ -183,8 +178,7 @@ def _startup_self_test() -> dict:
     # Check blocked providers
     blocked_env = {"TOGETHER_API_KEY": "Together AI",
                    "DEEPINFRA_API_KEY": "DeepInfra",
-                   "SAMBANOVA_API_KEY": "SambaNova",
-                   "GROK_API_KEY": "Grok (xAI)"}
+                   "SAMBANOVA_API_KEY": "SambaNova"}
     for env_key, name in blocked_env.items():
         val = os.getenv(env_key, "")
         if val and not val.startswith("your_"):
@@ -267,7 +261,6 @@ def main():
         Config.GROQ_API_KEY and not Config.GROQ_API_KEY.startswith("your_"),
         Config.GEMINI_API_KEY and not Config.GEMINI_API_KEY.startswith("your_"),
         Config.MISTRAL_API_KEY and not Config.MISTRAL_API_KEY.startswith("your_"),
-        Config.GROK_API_KEY and not Config.GROK_API_KEY.startswith("your_"),
         Config.NVIDIA_API_KEY and not Config.NVIDIA_API_KEY.startswith("your_"),
         Config.CEREBRAS_API_KEY and not Config.CEREBRAS_API_KEY.startswith("your_"),
         Config.OPENROUTER_API_KEY and not Config.OPENROUTER_API_KEY.startswith("your_"),
@@ -278,7 +271,7 @@ def main():
     if not has_free:
         print(f"\n{Fore.RED}❌ CRITICAL STARTUP ERROR: No approved free AI providers configured.\n"
               f"   Please set at least one of: GROQ_API_KEY, GEMINI_API_KEY, MISTRAL_API_KEY,\n"
-              f"   GROK_API_KEY, NVIDIA_API_KEY — or enable free fallbacks:\n"
+              f"   NVIDIA_API_KEY — or enable free fallbacks:\n"
               f"   POLLINATIONS_ENABLED=true, AI_HORDE_ENABLED=true{Style.RESET_ALL}\n")
         sys.exit(1)
 

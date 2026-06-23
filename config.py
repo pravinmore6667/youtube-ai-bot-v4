@@ -21,7 +21,6 @@ class Config:
     GROQ_API_KEY        = os.getenv("GROQ_API_KEY",        "")
     GEMINI_API_KEY      = os.getenv("GEMINI_API_KEY",      "")
     MISTRAL_API_KEY     = os.getenv("MISTRAL_API_KEY",     "")
-    GROK_API_KEY        = os.getenv("GROK_API_KEY",        "")
     NVIDIA_API_KEY      = os.getenv("NVIDIA_API_KEY",      "")
     CEREBRAS_API_KEY    = os.getenv("CEREBRAS_API_KEY",    "")
     OPENROUTER_API_KEY  = os.getenv("OPENROUTER_API_KEY",  "")
@@ -69,7 +68,7 @@ class Config:
 
     # ── Provider settings ─────────────────────────────────────
     # Default order: approved free providers only
-    PROVIDER_ORDER      = os.getenv("PROVIDER_ORDER",   "gemini,groq,mistral,grok")
+    PROVIDER_ORDER      = os.getenv("PROVIDER_ORDER",   "gemini,groq,mistral")
     MAX_RETRIES         = int(os.getenv("MAX_RETRIES",   "3"))
     RETRY_DELAY_SEC     = float(os.getenv("RETRY_DELAY",  "2"))
 
@@ -188,7 +187,6 @@ def check_keys():
         Config.GEMINI_API_KEY and not Config.GEMINI_API_KEY.startswith("your_"),
         Config.GROQ_API_KEY and not Config.GROQ_API_KEY.startswith("your_"),
         Config.MISTRAL_API_KEY and not Config.MISTRAL_API_KEY.startswith("your_"),
-        Config.GROK_API_KEY and not Config.GROK_API_KEY.startswith("your_"),
         Config.NVIDIA_API_KEY and not Config.NVIDIA_API_KEY.startswith("your_"),
         Config.CEREBRAS_API_KEY and not Config.CEREBRAS_API_KEY.startswith("your_"),
         Config.OPENROUTER_API_KEY and not Config.OPENROUTER_API_KEY.startswith("your_"),
@@ -201,7 +199,7 @@ def check_keys():
     if not has_free_provider:
         logging.warning(
         "Missing required configuration: at least one approved AI provider "
-        "(GEMINI_API_KEY, GROQ_API_KEY, MISTRAL_API_KEY, GROK_API_KEY, "
+        "(GEMINI_API_KEY, GROQ_API_KEY, MISTRAL_API_KEY, "
             "NVIDIA_API_KEY) or enable free fallbacks (POLLINATIONS_ENABLED, "
             "PUTER_ENABLED, AI_HORDE_ENABLED)"
         )

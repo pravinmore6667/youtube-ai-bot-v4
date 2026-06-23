@@ -17,7 +17,6 @@
 - `providers/gemini_provider.py`
 - `providers/groq_provider.py`
 - `providers/mistral_provider.py` (New)
-- `providers/grok_provider.py` (New)
 - `providers/__init__.py`
 - `providers/cerebras_provider.py` (Deleted)
 - `providers/openrouter_provider.py` (Deleted)
@@ -34,7 +33,6 @@ GEMINI_API_KEY_1=
 GEMINI_API_KEY_2=
 GROQ_API_KEY=
 MISTRAL_API_KEY=
-GROK_API_KEY=
 ```
 
 ## 4. Provider Architecture Diagram
@@ -46,7 +44,7 @@ Pipeline Request
       |
       v
 [ Failover Engine ] -> Determines Best Provider based on:
-      |                - Tier (Gemini -> Mistral -> Groq -> Grok)
+      |                - Tier (Gemini -> Mistral -> Groq)
       |                - Success Rate
       |                - Latency Penalty
       |                - Failure Penalty & Circuit Breaker State

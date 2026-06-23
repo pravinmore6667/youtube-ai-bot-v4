@@ -83,3 +83,22 @@
 2026-06-04 17:38:04 | INFO    | GeminiPool           | Loaded 0 Gemini keys into pool.
 2026-06-04 17:40:07 | INFO    | GeminiPool           | Loaded 0 Gemini keys into pool.
 2026-06-04 17:44:58 | INFO    | GeminiPool           | Loaded 0 Gemini keys into pool.
+2026-06-23 03:52:16 | INFO    | Main                 | Pillow version: 12.2.0
+2026-06-23 03:56:52 | INFO    | Main                 | Pillow version: 12.2.0
+2026-06-23 03:56:54 | INFO    | Dashboard            | ✔ Dashboard → http://0.0.0.0:5000
+2026-06-23 03:56:54 | INFO    | GeminiPool           | Loaded 0 Gemini keys into pool.
+2026-06-23 03:56:54 | INFO    | Scheduler            | Scheduler ready — 8 jobs
+2026-06-23 03:56:54 | INFO    | Scheduler            |  • AI Router Health Recovery           next: N/A
+2026-06-23 03:56:54 | INFO    | Scheduler            |  • build_scheduler.<locals>.watchdog_service next: N/A
+2026-06-23 03:56:54 | INFO    | Scheduler            |  • build_scheduler.<locals>.automatic_cleanup next: N/A
+2026-06-23 03:56:54 | INFO    | Scheduler            |  • Daily Video Pipeline                next: N/A
+2026-06-23 03:56:54 | INFO    | Scheduler            |  • Analytics Collection                next: N/A
+2026-06-23 03:56:54 | INFO    | Scheduler            |  • Daily Deep Analysis + Learning      next: N/A
+2026-06-23 03:56:54 | INFO    | Scheduler            |  • Weekly Strategy Review              next: N/A
+2026-06-23 03:56:54 | INFO    | Scheduler            |  • DB Maintenance                      next: N/A
+2026-06-23 03:56:54 | INFO    | Main                 | ✔ Bot live 24/7 — dashboard: http://0.0.0.0:5000
+2026-06-23 04:01:54 | INFO    | FailoverEngine       | Health recovery check for pollinations (Half-Open)...
+2026-06-23 04:01:54 | INFO    | FailoverEngine       | ✔ pollinations marked healthy and re-entered rotation.
+2026-06-23 04:01:54 | INFO    | FailoverEngine       | Health recovery check for puter (Half-Open)...
+2026-06-23 04:01:54 | INFO    | FailoverEngine       | ✔ puter marked healthy and re-entered rotation.
+2026-06-23 04:04:43 | INFO    | Main                 | Pillow version: 12.2.0

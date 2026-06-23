@@ -26,7 +26,7 @@ async def ask(prompt: str, is_fast: bool = False, max_tokens: int = 4096) -> str
 
     last_err = None
 
-    # Prioritize providers: Gemini -> Mistral -> Groq -> Grok
+    # Prioritize providers: Gemini -> Mistral -> Groq
     # We will query failover_engine to get sorted candidates
     candidates = []
 

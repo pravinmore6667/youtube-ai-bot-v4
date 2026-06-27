@@ -75,10 +75,17 @@ async def get_channel_memory(channel_id: str) -> Dict[str, Any]:
     client = get_chroma_client()
     default_memory = {
         "preferred_hook_style": "Curiosity gap",
+        "viral_hooks": ["Have you ever wondered...", "The secret to...", "What they don't tell you..."],
         "best_upload_timing": "15:00 UTC",
         "editing_style": "Fast-paced, high energy",
         "thumbnail_style": "High contrast, neon accents",
-        "audience_preferences": "Action-oriented, short sentences"
+        "thumbnail_styles": ["High contrast", "Neon accents", "Big text"],
+        "audience_preferences": "Action-oriented, short sentences",
+        "best_performing_titles": [],
+        "retention_history": [],
+        "unique_personality": "Authoritative yet relatable",
+        "unique_editing_style": "Fast-paced, dynamic zooms, intense sound effects",
+        "unique_storytelling_structure": "Hook -> Context -> Problem -> Solution -> Reveal"
     }
 
     if client:

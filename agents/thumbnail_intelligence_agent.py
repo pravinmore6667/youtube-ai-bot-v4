@@ -65,16 +65,18 @@ async def generate_intelligent_thumbnail(topic: Dict[str, Any]) -> str:
     prompt = f"""
 You are an Enterprise Thumbnail AI.
 Analyze the topic "{topic_title}" for a YouTube thumbnail.
-You need to conceptualize a thumbnail that maximizes CTR, conveys strong emotion,
-and reads well on mobile devices.
-Simulate an A/B test between two concepts and pick the winner.
+You need to conceptualize multiple thumbnail variants that maximize CTR, detect emotional impact,
+and optimize mobile readability.
+Simulate an A/B test between multiple concepts and pick the best one.
+Integrate concepts suitable for generation by Flux, SDXL, ComfyUI, or Pollinations.
 
 Return strict JSON:
 {{
     "winning_concept": str (Brief visual description),
     "emotion_target": str,
     "ctr_prediction": int (0-100),
-    "mobile_readability_score": int (0-100)
+    "mobile_readability_score": int (0-100),
+    "suggested_provider": str ("flux", "sdxl", "comfyui", "pollinations")
 }}
 """
     log.info(f"Running Thumbnail Intelligence for: {topic_title}")

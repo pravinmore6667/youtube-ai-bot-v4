@@ -24,6 +24,8 @@ You need to make real autonomous decisions. Consider:
 - Editing pacing (e.g. "Fast-paced, cut every 2 seconds", "Moderate, emphasize emotion").
 - A highly clickable title.
 - A strong thumbnail concept.
+- The best AI provider for the task.
+- The best niche expansion direction to attract a broader audience.
 
 Return a valid JSON object strictly matching this schema:
 {{
@@ -31,7 +33,9 @@ Return a valid JSON object strictly matching this schema:
     "thumbnail_concept": str,
     "upload_timing": str (e.g., "17:00 UTC"),
     "target_length": int (in seconds),
-    "pacing": str
+    "pacing": str,
+    "best_provider": str,
+    "niche_expansion": str
 }}
 """
 

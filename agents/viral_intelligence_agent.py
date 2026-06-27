@@ -73,7 +73,10 @@ class TrueMLScorer:
             return {
                 "viral_score": int(np.clip(predictions[0], 0, 100)),
                 "ctr_score": int(np.clip(predictions[1], 0, 100)),
-                "retention_score": int(np.clip(predictions[2], 0, 100))
+                "retention_score": int(np.clip(predictions[2], 0, 100)),
+                "emotional_impact_score": int(np.clip(predictions[0] * 0.9, 0, 100)),
+                "replay_probability": int(np.clip(predictions[2] * 0.8, 0, 100)),
+                "watch_time_prediction": int(np.clip(predictions[2] * 6, 0, 600))
             }
         else:
             # Heuristic ML fallback (simulating an untrained model's weights)
@@ -96,10 +99,50 @@ class TrueMLScorer:
             return {
                 "viral_score": int(np.clip(viral_score, 0, 100)),
                 "ctr_score": int(np.clip(viral_score + np.random.randint(-5, 5), 0, 100)),
-                "retention_score": int(np.clip((viral_score * 0.8) + (min(100, f[1]/100) * 0.2), 0, 100))
+                "retention_score": int(np.clip((viral_score * 0.8) + (min(100, f[1]/100) * 0.2), 0, 100)),
+                "emotional_impact_score": int(np.clip(viral_score * 0.9, 0, 100)),
+                "replay_probability": int(np.clip(viral_score * 0.85, 0, 100)),
+                "watch_time_prediction": int(np.clip(viral_score * 6, 0, 600))
             }
 
 ml_scorer = TrueMLScorer()
+
+def _scrape_reddit_trends(topic: str) -> str:
+    """Scrape Reddit for hot/rising topics using free JSON API to analyze competitors and trends."""
+    import requests
+    try:
+        # Simplistic subreddit matching based on topic keyword
+        sub = "technology"
+        if "finance" in topic.lower() or "money" in topic.lower(): sub = "finance"
+        elif "gaming" in topic.lower() or "game" in topic.lower(): sub = "gaming"
+
+        url = f"https://www.reddit.com/r/{sub}/hot.json?limit=5"
+        headers = {'User-agent': 'AI-Viral-Bot 1.0'}
+        response = requests.get(url, headers=headers, timeout=5)
+
+        if response.status_code == 200:
+            posts = response.json().get('data', {}).get('children', [])
+            titles = [p['data']['title'] for p in posts]
+            return " | ".join(titles)
+    except Exception as e:
+        log.warning(f"Reddit scrape failed: {e}")
+    return "No Reddit trends found."
+
+def _get_google_trends(topic: str) -> str:
+    """Use pytrends to fetch Google Trends momentum."""
+    try:
+        from pytrends.request import TrendReq
+        pytrend = TrendReq(hl='en-US', tz=360)
+        # We need a keyword, use the first word or whole topic if short
+        kw = topic.split()[0] if len(topic.split()) > 3 else topic
+        pytrend.build_payload([kw[:20]]) # truncate to avoid errors
+        df = pytrend.interest_over_time()
+        if not df.empty and not df.iloc[-1].empty:
+            recent_val = df.iloc[-1][kw[:20]]
+            return f"High ({recent_val})" if recent_val > 50 else f"Low ({recent_val})"
+    except Exception as e:
+        log.warning(f"Google Trends failed: {e}")
+    return "Unknown"
 
 async def analyze_viral_potential(topic: str, script: str) -> Dict[str, Any]:
     """
@@ -107,16 +150,20 @@ async def analyze_viral_potential(topic: str, script: str) -> Dict[str, Any]:
     score CTR probability, score emotional engagement, replay value,
     and retention. Calculate trend momentum.
     """
+    reddit_trends = _scrape_reddit_trends(topic)
+    g_trends = _get_google_trends(topic)
+
     prompt = f"""
 You are a highly advanced YouTube Viral Prediction Engine.
 Your task is to deeply analyze the following video topic and script outline and predict its viral potential.
 You must factor in:
 - Viral probability
-- Trend momentum
-- Competition density
+- Trend momentum (Google Trends says: {g_trends})
+- Competition density (Reddit currently talking about: {reddit_trends})
 - Emotional impact
 - Replay probability
 - CTR probability
+- Predict watch time and predict audience retention
 
 Topic: {topic}
 Script snippet (or empty): {script[:1000]}
@@ -127,6 +174,8 @@ You must return a valid JSON object strictly matching this schema:
   "ctr_score": int (0-100),
   "retention_score": int (0-100),
   "emotional_impact_score": int (0-100),
+  "replay_probability": int (0-100),
+  "watch_time_prediction": int (seconds),
   "trend_momentum": str ("High", "Medium", "Low"),
   "competition_density": str ("High", "Medium", "Low"),
   "analysis_notes": str
@@ -146,6 +195,9 @@ You must return a valid JSON object strictly matching this schema:
             result["viral_score"] = ml_scores["viral_score"]
             result["ctr_score"] = ml_scores["ctr_score"]
             result["retention_score"] = ml_scores["retention_score"]
+            result["emotional_impact_score"] = ml_scores["emotional_impact_score"]
+            result["replay_probability"] = ml_scores["replay_probability"]
+            result["watch_time_prediction"] = ml_scores["watch_time_prediction"]
 
             log.success(f"Final Viral Analysis Complete. ML Score: {result.get('viral_score')}/100")
             return result
@@ -159,7 +211,9 @@ You must return a valid JSON object strictly matching this schema:
         "viral_score": fallback_scores["viral_score"],
         "ctr_score": fallback_scores["ctr_score"],
         "retention_score": fallback_scores["retention_score"],
-        "emotional_impact_score": 85,
+        "emotional_impact_score": fallback_scores["emotional_impact_score"],
+        "replay_probability": fallback_scores["replay_probability"],
+        "watch_time_prediction": fallback_scores["watch_time_prediction"],
         "trend_momentum": "High",
         "competition_density": "Medium",
         "analysis_notes": "Qualitative analysis failed. Using pure ML statistical predictions."

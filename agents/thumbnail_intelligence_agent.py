@@ -87,14 +87,28 @@ Return strict JSON:
     except Exception as e:
         log.warning(f"Thumbnail intelligence failed: {e}. Falling back to default.")
 
-    # 2. Delegate to the actual image generator
+    # 2. Delegate to the actual image generator and use provider fallback pool
     job_id = topic.get("job_id", uuid.uuid4().hex[:10])
-    thumb_path = generate_thumbnail(topic, job_id, None)
 
-    # 3. Post-generation CV Analysis
-    if thumb_path:
-        cv_stats = analyze_thumbnail_cv(thumb_path)
-        log.info(f"CV Thumbnail Analysis Results: {cv_stats}")
-        # In a real enterprise system, we might loop back and regenerate if CV stats are poor
+    # Try different providers in sequence: Flux -> SDXL -> ComfyUI -> Pollinations
+    providers_to_try = ["flux", "sdxl", "comfyui", "pollinations"]
+    thumb_path = None
+
+    for provider in providers_to_try:
+        log.info(f"Attempting to generate thumbnail using provider: {provider}")
+        topic["image_provider"] = provider
+        thumb_path = generate_thumbnail(topic, job_id, None)
+
+        # 3. Post-generation CV Analysis
+        if thumb_path:
+            cv_stats = analyze_thumbnail_cv(thumb_path)
+            log.info(f"CV Thumbnail Analysis Results for {provider}: {cv_stats}")
+            if cv_stats.get("is_aesthetic", False):
+                log.success(f"Successfully generated aesthetic thumbnail with {provider}")
+                break
+            else:
+                log.warning(f"Thumbnail from {provider} failed aesthetic check, trying next provider.")
+        else:
+            log.warning(f"Thumbnail generation failed with {provider}, trying next provider.")
 
     return thumb_path

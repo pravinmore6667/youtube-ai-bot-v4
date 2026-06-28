@@ -31,7 +31,9 @@ Return a valid JSON object strictly matching this schema:
     "thumbnail_concept": str,
     "upload_timing": str (e.g., "17:00 UTC"),
     "target_length": int (in seconds),
-    "pacing": str
+    "pacing": str,
+    "best_provider": str (e.g., "gemini", "groq", "mistral", "ollama"),
+    "niche_expansion": str (A sub-niche or related topic to expand into)
 }}
 """
 
@@ -55,4 +57,6 @@ Return a valid JSON object strictly matching this schema:
     result["target_length"] = 420
     result["pacing"] = "Fast-paced, pattern interrupt every 15s"
     result["thumbnail_concept"] = f"Shocking revelation about {topic_or_niche}"
+    result["best_provider"] = "gemini"
+    result["niche_expansion"] = f"Advanced {topic_or_niche} strategies"
     return result

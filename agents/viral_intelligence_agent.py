@@ -6,6 +6,11 @@ import pickle
 from typing import Dict, Any
 from sklearn.ensemble import RandomForestRegressor
 from xgboost import XGBRegressor
+try:
+    from pytrends.request import TrendReq
+    import praw
+except ImportError:
+    pass
 from router.ai_router import ask_json
 from utils.logger import get_logger
 
@@ -63,17 +68,20 @@ class TrueMLScorer:
             punctuation_score
         ]])
 
-    def predict(self, topic: str, script: str) -> Dict[str, int]:
+    def predict(self, topic: str, script: str) -> Dict[str, Any]:
         features = self.extract_features(topic, script)
 
         if self.is_trained and self.model:
             # Predict using actual ML model
             predictions = self.model.predict(features)[0]
-            # Assuming model outputs [viral_score, ctr_score, retention_score]
+            # Assuming model outputs [viral_score, ctr_score, retention_score, replay_value, watch_time, emotional_impact]
             return {
                 "viral_score": int(np.clip(predictions[0], 0, 100)),
                 "ctr_score": int(np.clip(predictions[1], 0, 100)),
-                "retention_score": int(np.clip(predictions[2], 0, 100))
+                "retention_score": int(np.clip(predictions[2], 0, 100)),
+                "replay_value": int(np.clip(predictions[3], 0, 100)) if len(predictions) > 3 else 50,
+                "watch_time": int(np.clip(predictions[4], 0, 1000)) if len(predictions) > 4 else 300,
+                "emotional_impact": int(np.clip(predictions[5], 0, 100)) if len(predictions) > 5 else 50,
             }
         else:
             # Heuristic ML fallback (simulating an untrained model's weights)
@@ -92,12 +100,28 @@ class TrueMLScorer:
             punct_impact = 5 if f[5] == 1 else (-5 if f[5] > 2 else 0)
 
             viral_score = base_score + len_bonus + keyword_bonus + caps_impact + punct_impact
+            retention_score = (viral_score * 0.8) + (min(100, f[1]/100) * 0.2)
 
             return {
                 "viral_score": int(np.clip(viral_score, 0, 100)),
                 "ctr_score": int(np.clip(viral_score + np.random.randint(-5, 5), 0, 100)),
-                "retention_score": int(np.clip((viral_score * 0.8) + (min(100, f[1]/100) * 0.2), 0, 100))
+                "retention_score": int(np.clip(retention_score, 0, 100)),
+                "replay_value": int(np.clip(retention_score * 0.9, 0, 100)),
+                "watch_time": int(np.clip(retention_score * 4, 0, 1000)),
+                "emotional_impact": int(np.clip(viral_score * 1.1, 0, 100))
             }
+
+    def fetch_trend_momentum(self, topic: str) -> str:
+        try:
+            pytrend = TrendReq()
+            pytrend.build_payload(kw_list=[topic[:100]])
+            df = pytrend.interest_over_time()
+            if not df.empty and df[topic[:100]].iloc[-1] > df[topic[:100]].mean():
+                return "High"
+            return "Medium"
+        except Exception as e:
+            log.warning(f"Failed to fetch trend momentum: {e}")
+            return "Medium"
 
 ml_scorer = TrueMLScorer()
 
@@ -126,6 +150,8 @@ You must return a valid JSON object strictly matching this schema:
   "viral_score": int (0-100),
   "ctr_score": int (0-100),
   "retention_score": int (0-100),
+  "replay_value": int (0-100),
+  "watch_time": int (predicted watch time in seconds),
   "emotional_impact_score": int (0-100),
   "trend_momentum": str ("High", "Medium", "Low"),
   "competition_density": str ("High", "Medium", "Low"),
@@ -138,6 +164,9 @@ You must return a valid JSON object strictly matching this schema:
         ml_scores = ml_scorer.predict(topic, script)
         log.info(f"True ML Viral Predictions: {ml_scores}")
 
+        # Determine trend momentum via pytrends
+        trend_momentum = ml_scorer.fetch_trend_momentum(topic)
+
         # 2. Use LLM ONLY for the qualitative reasoning/analysis notes
         result = await ask_json(prompt, is_fast=True)
 
@@ -146,6 +175,10 @@ You must return a valid JSON object strictly matching this schema:
             result["viral_score"] = ml_scores["viral_score"]
             result["ctr_score"] = ml_scores["ctr_score"]
             result["retention_score"] = ml_scores["retention_score"]
+            result["replay_value"] = ml_scores["replay_value"]
+            result["watch_time"] = ml_scores["watch_time"]
+            result["emotional_impact_score"] = ml_scores["emotional_impact"]
+            result["trend_momentum"] = trend_momentum
 
             log.success(f"Final Viral Analysis Complete. ML Score: {result.get('viral_score')}/100")
             return result
@@ -159,8 +192,10 @@ You must return a valid JSON object strictly matching this schema:
         "viral_score": fallback_scores["viral_score"],
         "ctr_score": fallback_scores["ctr_score"],
         "retention_score": fallback_scores["retention_score"],
-        "emotional_impact_score": 85,
-        "trend_momentum": "High",
+        "replay_value": fallback_scores["replay_value"],
+        "watch_time": fallback_scores["watch_time"],
+        "emotional_impact_score": fallback_scores["emotional_impact"],
+        "trend_momentum": ml_scorer.fetch_trend_momentum(topic),
         "competition_density": "Medium",
         "analysis_notes": "Qualitative analysis failed. Using pure ML statistical predictions."
     }

@@ -24,6 +24,8 @@ You need to make real autonomous decisions. Consider:
 - Editing pacing (e.g. "Fast-paced, cut every 2 seconds", "Moderate, emphasize emotion").
 - A highly clickable title.
 - A strong thumbnail concept.
+- The best AI provider for generation (e.g., "Gemini", "Groq").
+- Niche expansion ideas to broaden the audience.
 
 Return a valid JSON object strictly matching this schema:
 {{
@@ -31,7 +33,9 @@ Return a valid JSON object strictly matching this schema:
     "thumbnail_concept": str,
     "upload_timing": str (e.g., "17:00 UTC"),
     "target_length": int (in seconds),
-    "pacing": str
+    "pacing": str,
+    "provider": str,
+    "niche_expansion": str
 }}
 """
 
@@ -55,4 +59,6 @@ Return a valid JSON object strictly matching this schema:
     result["target_length"] = 420
     result["pacing"] = "Fast-paced, pattern interrupt every 15s"
     result["thumbnail_concept"] = f"Shocking revelation about {topic_or_niche}"
+    result["provider"] = "Gemini"
+    result["niche_expansion"] = "Broader appeal"
     return result

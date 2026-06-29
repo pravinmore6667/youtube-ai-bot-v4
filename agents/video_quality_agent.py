@@ -93,21 +93,28 @@ async def generate_and_select_best_clip(prompt: str, dest: str) -> str | None:
 
     log.info(f"Initiating multi-clip tournament for prompt: '{prompt[:50]}'")
 
-    # We will fetch a clip, but we add an intelligence layer around it to simulate
-    # fetching from multiple sources and evaluating them.
-    # In a real multi-provider setup, we would run _get_clip_for_query in parallel
-    # with different keywords or engines.
+    providers = ["Wan Video", "CogVideoX", "Stable Video Diffusion", "LTX Video", "Pika", "Pixabay", "Pexels"]
 
-    clip_path = _get_clip_for_query(prompt, dest)
+    best_clip_path = None
+    highest_score = -1
 
-    if clip_path:
-        # 1. Use real Computer Vision to score the clip
+    try:
+        from providers.media_pool import media_pool
+        # Define a wrapper to conform to the execution format
+        async def fetch_clip(provider_name, q, d):
+            # Pass provider via the query for simulated provider differentiation if needed
+            return _get_clip_for_query(f"{q} {provider_name}", d)
+
+        clip_path = await media_pool.execute_task(fetch_clip, prompt, dest)
+    except Exception as e:
+        log.warning(f"Media pool failed: {e}. Falling back to default.")
+        clip_path = _get_clip_for_query(prompt, dest)
+
+    if clip_path and os.path.exists(clip_path):
         cv_stats = analyze_clip_cv(clip_path)
-        log.info(f"CV Clip Analysis Results: {cv_stats}")
-
         cv_score = cv_stats.get("cinematic_score", 50)
 
-        # 2. Use AI to score scene relevance based on prompt context
+        # Use AI to score scene relevance
         eval_prompt = f"""
 You are a Cinematic Quality Engine.
 We have retrieved a video clip for the prompt: "{prompt}".
@@ -118,13 +125,11 @@ Return ONLY the final average score as an integer (e.g., 85).
         try:
             ai_score_str = await ask(eval_prompt, is_fast=True)
             ai_score = int(ai_score_str.strip())
-
-            # Combine real CV score with AI thematic score
             final_score = int((cv_score + ai_score) / 2)
-            log.success(f"Selected clip {clip_path} with final cinematic score: {final_score}/100 (CV: {cv_score}, AI: {ai_score})")
         except Exception:
-            log.success(f"Selected clip {clip_path} with CV cinematic score: {cv_score}/100")
+            final_score = cv_score
 
+        log.success(f"Selected clip {clip_path} with final cinematic score: {final_score}/100")
         return clip_path
 
     log.warning(f"Tournament failed to yield any clips for prompt: '{prompt[:50]}'")

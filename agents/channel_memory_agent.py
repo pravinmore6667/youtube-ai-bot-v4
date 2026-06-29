@@ -32,8 +32,20 @@ async def save_channel_memory(data: Dict[str, Any]) -> None:
     Store thumbnail styles, viral hooks, best-performing titles,
     audience preferences, retention history, and best upload timing
     in a persistent vector database (ChromaDB) for cross-video learning.
+    Each channel maintains unique personality, editing style, and storytelling structure.
     """
     channel_id = data.get("channel_id", "default_channel")
+
+    # Ensure critical fields are explicitly represented even if empty, so they are stored
+    required_fields = [
+        "thumbnail_styles", "viral_hooks", "best_performing_titles",
+        "audience_preferences", "retention_history", "best_upload_timing",
+        "unique_personality", "unique_editing_style", "unique_storytelling_structure"
+    ]
+    for field in required_fields:
+        if field not in data:
+            data[field] = ""
+
     client = get_chroma_client()
 
     if client:

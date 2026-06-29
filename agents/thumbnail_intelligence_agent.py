@@ -67,11 +67,12 @@ You are an Enterprise Thumbnail AI.
 Analyze the topic "{topic_title}" for a YouTube thumbnail.
 You need to conceptualize a thumbnail that maximizes CTR, conveys strong emotion,
 and reads well on mobile devices.
-Simulate an A/B test between two concepts and pick the winner.
+Simulate an A/B test between multiple variant concepts and pick the winner.
 
 Return strict JSON:
 {{
     "winning_concept": str (Brief visual description),
+    "variants_considered": [str],
     "emotion_target": str,
     "ctr_prediction": int (0-100),
     "mobile_readability_score": int (0-100)
@@ -89,7 +90,23 @@ Return strict JSON:
 
     # 2. Delegate to the actual image generator
     job_id = topic.get("job_id", uuid.uuid4().hex[:10])
-    thumb_path = generate_thumbnail(topic, job_id, None)
+
+    # Check fallback providers in order
+    providers = ["Flux", "SDXL", "ComfyUI", "Pollinations"]
+    thumb_path = None
+
+    for provider in providers:
+        log.info(f"Attempting thumbnail generation with provider: {provider}")
+        topic["provider"] = provider
+        thumb_path = generate_thumbnail(topic, job_id, None)
+        if thumb_path and os.path.exists(thumb_path):
+            break
+        else:
+            log.warning(f"Provider {provider} failed or returned empty.")
+
+    if not thumb_path or not os.path.exists(thumb_path):
+        log.error("All thumbnail providers failed.")
+        return None
 
     # 3. Post-generation CV Analysis
     if thumb_path:

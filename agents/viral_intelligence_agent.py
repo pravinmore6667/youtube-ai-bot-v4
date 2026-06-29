@@ -3,6 +3,8 @@ import json
 import os
 import numpy as np
 import pickle
+import praw
+from pytrends.request import TrendReq
 from typing import Dict, Any
 from sklearn.ensemble import RandomForestRegressor
 from xgboost import XGBRegressor
@@ -63,22 +65,58 @@ class TrueMLScorer:
             punctuation_score
         ]])
 
+    def fetch_real_trend_momentum(self, topic: str) -> float:
+        """Fetch real Google Trends data to gauge momentum."""
+        try:
+            pytrends = TrendReq(hl='en-US', tz=360)
+            kw_list = [topic[:100]] # Limit keyword length
+            pytrends.build_payload(kw_list, cat=0, timeframe='now 7-d', geo='', gprop='youtube')
+            data = pytrends.interest_over_time()
+            if not data.empty:
+                recent_interest = data[topic[:100]].mean()
+                return min(100.0, max(0.0, recent_interest))
+        except Exception as e:
+            log.warning(f"Pytrends fetch failed: {e}")
+        return 50.0
+
+    def fetch_reddit_competitor_data(self, topic: str) -> float:
+        """Fetch Reddit discussions as a proxy for competitor / audience density."""
+        try:
+            # Requires valid praw credentials in env in a real scenario
+            # If they fail, we fallback safely.
+            reddit = praw.Reddit(
+                client_id=os.environ.get("REDDIT_CLIENT_ID", "mock_id"),
+                client_secret=os.environ.get("REDDIT_CLIENT_SECRET", "mock_secret"),
+                user_agent="youtube_ai_bot/1.0"
+            )
+            count = 0
+            for submission in reddit.subreddit("all").search(topic, limit=10):
+                count += submission.score
+            # Normalize a score based on upvotes
+            return min(100.0, (count / 1000.0) * 100)
+        except Exception as e:
+            log.warning(f"PRAW fetch failed: {e}")
+        return 50.0
+
     def predict(self, topic: str, script: str) -> Dict[str, int]:
         features = self.extract_features(topic, script)
+        trend_score = self.fetch_real_trend_momentum(topic)
+        reddit_score = self.fetch_reddit_competitor_data(topic)
 
         if self.is_trained and self.model:
             # Predict using actual ML model
             predictions = self.model.predict(features)[0]
             # Assuming model outputs [viral_score, ctr_score, retention_score]
+            v_score = int(np.clip((predictions[0] + trend_score + reddit_score) / 3, 0, 100))
             return {
-                "viral_score": int(np.clip(predictions[0], 0, 100)),
+                "viral_score": v_score,
                 "ctr_score": int(np.clip(predictions[1], 0, 100)),
                 "retention_score": int(np.clip(predictions[2], 0, 100))
             }
         else:
             # Heuristic ML fallback (simulating an untrained model's weights)
             # This is still a mathematical heuristic, not an LLM guess.
-            base_score = 60
+            base_score = 40
             f = features[0]
 
             # Title length between 40-60 chars is optimal
@@ -91,7 +129,11 @@ class TrueMLScorer:
             caps_impact = 10 if 0.1 <= f[4] <= 0.3 else -10
             punct_impact = 5 if f[5] == 1 else (-5 if f[5] > 2 else 0)
 
-            viral_score = base_score + len_bonus + keyword_bonus + caps_impact + punct_impact
+            # Incorporate real trends
+            trend_impact = (trend_score - 50) * 0.4
+            reddit_impact = (reddit_score - 50) * 0.2
+
+            viral_score = base_score + len_bonus + keyword_bonus + caps_impact + punct_impact + trend_impact + reddit_impact
 
             return {
                 "viral_score": int(np.clip(viral_score, 0, 100)),

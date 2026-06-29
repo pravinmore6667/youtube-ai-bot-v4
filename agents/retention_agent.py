@@ -18,11 +18,12 @@ async def optimize_retention(script: str) -> str:
 You are a YouTube Retention Optimization Engine.
 Your task is to deeply rewrite the following script to maximize watch time, session duration, and replay value.
 Apply the following retention strategies:
-1. Insert "curiosity loops" (e.g., teasing a massive reveal for later in the video).
-2. Insert "[Pattern Interrupt]" or "[Visual Hook]" markers where pacing slows down (every 20-40 seconds).
-3. Enhance emotional transitions between points.
-4. Add dopamine spikes (exciting phrasing, high energy words).
-5. Remove any boring, generic, or robotic fluff.
+1. Insert "curiosity loops" by explicitly writing the tag `[Curiosity Loop]` followed by teasing a massive reveal for later in the video.
+2. Insert `[Pattern Interrupt]` or `[Visual Hook]` markers explicitly where pacing slows down (every 20-40 seconds).
+3. Detect boring segments and rewrite them.
+4. Enhance emotional transitions between points and improve pacing dynamically.
+5. Add engagement triggers and dopamine spikes (exciting phrasing, high energy words).
+6. Remove any boring, generic, or robotic fluff.
 
 Do not output any reasoning or conversational text. Output ONLY the optimized script.
 

@@ -69,11 +69,14 @@ class TrueMLScorer:
         if self.is_trained and self.model:
             # Predict using actual ML model
             predictions = self.model.predict(features)[0]
-            # Assuming model outputs [viral_score, ctr_score, retention_score]
+            # Assuming model outputs [viral_score, ctr_score, retention_score, emotional_impact_score, replay_value, watch_time]
             return {
                 "viral_score": int(np.clip(predictions[0], 0, 100)),
                 "ctr_score": int(np.clip(predictions[1], 0, 100)),
-                "retention_score": int(np.clip(predictions[2], 0, 100))
+                "retention_score": int(np.clip(predictions[2], 0, 100)),
+                "emotional_impact_score": int(np.clip(predictions[3] if len(predictions) > 3 else 75, 0, 100)),
+                "replay_value": int(np.clip(predictions[4] if len(predictions) > 4 else 70, 0, 100)),
+                "watch_time": int(np.clip(predictions[5] if len(predictions) > 5 else 600, 0, 3600)),
             }
         else:
             # Heuristic ML fallback (simulating an untrained model's weights)
@@ -93,10 +96,18 @@ class TrueMLScorer:
 
             viral_score = base_score + len_bonus + keyword_bonus + caps_impact + punct_impact
 
+            # Additional heuristic logic for new metrics
+            emotional_base = 50 + (f[5] * 10) + keyword_bonus # Punctuation and keywords drive emotion
+            replay_base = 50 + (f[1] / 50) # Longer script usually has more replay details
+            watch_time_base = min(3600, max(0, f[1] * 2)) # Approx 2 secs per char
+
             return {
                 "viral_score": int(np.clip(viral_score, 0, 100)),
                 "ctr_score": int(np.clip(viral_score + np.random.randint(-5, 5), 0, 100)),
-                "retention_score": int(np.clip((viral_score * 0.8) + (min(100, f[1]/100) * 0.2), 0, 100))
+                "retention_score": int(np.clip((viral_score * 0.8) + (min(100, f[1]/100) * 0.2), 0, 100)),
+                "emotional_impact_score": int(np.clip(emotional_base, 0, 100)),
+                "replay_value": int(np.clip(replay_base, 0, 100)),
+                "watch_time": int(watch_time_base)
             }
 
 ml_scorer = TrueMLScorer()
@@ -127,6 +138,8 @@ You must return a valid JSON object strictly matching this schema:
   "ctr_score": int (0-100),
   "retention_score": int (0-100),
   "emotional_impact_score": int (0-100),
+  "replay_value": int (0-100),
+  "watch_time": int (in seconds),
   "trend_momentum": str ("High", "Medium", "Low"),
   "competition_density": str ("High", "Medium", "Low"),
   "analysis_notes": str
@@ -146,6 +159,9 @@ You must return a valid JSON object strictly matching this schema:
             result["viral_score"] = ml_scores["viral_score"]
             result["ctr_score"] = ml_scores["ctr_score"]
             result["retention_score"] = ml_scores["retention_score"]
+            result["emotional_impact_score"] = ml_scores["emotional_impact_score"]
+            result["replay_value"] = ml_scores["replay_value"]
+            result["watch_time"] = ml_scores["watch_time"]
 
             log.success(f"Final Viral Analysis Complete. ML Score: {result.get('viral_score')}/100")
             return result
@@ -159,7 +175,9 @@ You must return a valid JSON object strictly matching this schema:
         "viral_score": fallback_scores["viral_score"],
         "ctr_score": fallback_scores["ctr_score"],
         "retention_score": fallback_scores["retention_score"],
-        "emotional_impact_score": 85,
+        "emotional_impact_score": fallback_scores["emotional_impact_score"],
+        "replay_value": fallback_scores["replay_value"],
+        "watch_time": fallback_scores["watch_time"],
         "trend_momentum": "High",
         "competition_density": "Medium",
         "analysis_notes": "Qualitative analysis failed. Using pure ML statistical predictions."

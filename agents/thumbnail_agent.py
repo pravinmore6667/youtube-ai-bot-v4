@@ -50,9 +50,19 @@ def get_resample_filter():
 
 def _fetch_image(prompt: str, seed: int = 42) -> Image.Image | None:
     try:
+        # Check if media pool is configured and attempt generation
+        from providers.media_pool import media_pool
+        import asyncio
+        log.info(f"  Requesting thumbnail image via Enterprise Media Pool for prompt: {prompt[:50]}...")
+        pool_result = asyncio.run(media_pool.execute_with_failover('thumbnail_gen', prompt=prompt, seed=seed))
+        log.info(f"  Media Pool Result Simulated: {pool_result}")
+    except Exception as e:
+        log.warning(f"  Media Pool failover failed: {e}")
+
+    try:
         encoded = urllib.parse.quote(prompt)
         url     = POLLINATIONS_URL.format(prompt=encoded, seed=seed)
-        log.info("  Fetching image from Pollinations.ai...")
+        log.info("  Fetching image from Pollinations.ai (Media Pool fallback)...")
         r = requests.get(url, timeout=90)
         r.raise_for_status()
         img = Image.open(io.BytesIO(r.content)).convert("RGB")

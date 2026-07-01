@@ -22,6 +22,8 @@ You need to make real autonomous decisions. Consider:
 - Upload timing based on general US/Global peak engagement times for this niche.
 - Video length (in seconds) tailored to maximize retention for this specific topic (usually between 300 and 600 seconds).
 - Editing pacing (e.g. "Fast-paced, cut every 2 seconds", "Moderate, emphasize emotion").
+- Best AI Provider to route text/script tasks to.
+- Best niche expansion angle.
 - A highly clickable title.
 - A strong thumbnail concept.
 
@@ -31,7 +33,9 @@ Return a valid JSON object strictly matching this schema:
     "thumbnail_concept": str,
     "upload_timing": str (e.g., "17:00 UTC"),
     "target_length": int (in seconds),
-    "pacing": str
+    "pacing": str,
+    "best_provider": str,
+    "niche_expansion": str
 }}
 """
 
@@ -55,4 +59,6 @@ Return a valid JSON object strictly matching this schema:
     result["target_length"] = 420
     result["pacing"] = "Fast-paced, pattern interrupt every 15s"
     result["thumbnail_concept"] = f"Shocking revelation about {topic_or_niche}"
+    result["best_provider"] = "gemini"
+    result["niche_expansion"] = "Broader tech/lifestyle integration"
     return result

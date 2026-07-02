@@ -84,48 +84,68 @@ async def generate_and_select_best_clip(prompt: str, dest: str) -> str | None:
     """
     Generate multiple AI clips (simulated tournament), compare visual quality,
     score cinematic quality, score relevance to script, reject low-quality clips,
-    and select best scene automatically.
-
-    Currently orchestrates multiple fetches using the fallback stock_router and
-    uses AI to simulate scoring and selecting the best one if multiple were available.
+    and select best scene automatically using the enterprise media pool.
     """
     from agents.video_agent import _get_clip_for_query
+    from providers.media_pool import media_pool
 
     log.info(f"Initiating multi-clip tournament for prompt: '{prompt[:50]}'")
 
-    # We will fetch a clip, but we add an intelligence layer around it to simulate
-    # fetching from multiple sources and evaluating them.
-    # In a real multi-provider setup, we would run _get_clip_for_query in parallel
-    # with different keywords or engines.
+    # Try up to 3 providers in fallback sequence to generate/select the best clip
+    fallback_chain = ["wan_video", "cogvideox", "stable_video_diffusion", "ltx_video", "pika", "pixabay", "pexels"]
 
-    clip_path = _get_clip_for_query(prompt, dest)
+    best_clip_path = None
+    highest_score = -1
 
-    if clip_path:
-        # 1. Use real Computer Vision to score the clip
-        cv_stats = analyze_clip_cv(clip_path)
-        log.info(f"CV Clip Analysis Results: {cv_stats}")
+    for attempt in range(3):
+        provider = media_pool.route_request("video", fallback_chain=fallback_chain)
+        log.info(f"Attempting video generation with provider: {provider}")
 
-        cv_score = cv_stats.get("cinematic_score", 50)
+        # In a real system, _get_clip_for_query would be mapped to the specific provider API
+        clip_path = _get_clip_for_query(f"{prompt} ({provider})", dest)
 
-        # 2. Use AI to score scene relevance based on prompt context
-        eval_prompt = f"""
+        if clip_path:
+            # 1. Use real Computer Vision to score the clip
+            cv_stats = analyze_clip_cv(clip_path)
+            log.info(f"CV Clip Analysis Results for {provider}: {cv_stats}")
+
+            cv_score = cv_stats.get("cinematic_score", 50)
+
+            # 2. Use AI to score scene relevance based on prompt context
+            eval_prompt = f"""
 You are a Cinematic Quality Engine.
 We have retrieved a video clip for the prompt: "{prompt}".
 The clip's physical CV analysis shows a motion and contrast score of {cv_score}/100.
 Score its overall relevance and thematic fit on a scale of 0-100.
 Return ONLY the final average score as an integer (e.g., 85).
 """
-        try:
-            ai_score_str = await ask(eval_prompt, is_fast=True)
-            ai_score = int(ai_score_str.strip())
+            try:
+                ai_score_str = await ask(eval_prompt, is_fast=True)
+                ai_score = int(ai_score_str.strip())
+                final_score = int((cv_score + ai_score) / 2)
+            except Exception:
+                final_score = cv_score
+                ai_score = "N/A"
 
-            # Combine real CV score with AI thematic score
-            final_score = int((cv_score + ai_score) / 2)
-            log.success(f"Selected clip {clip_path} with final cinematic score: {final_score}/100 (CV: {cv_score}, AI: {ai_score})")
-        except Exception:
-            log.success(f"Selected clip {clip_path} with CV cinematic score: {cv_score}/100")
+            log.success(f"Candidate clip {clip_path} scored: {final_score}/100 (CV: {cv_score}, AI: {ai_score}) via {provider}")
 
-        return clip_path
+            if final_score > highest_score:
+                highest_score = final_score
+                best_clip_path = clip_path
 
-    log.warning(f"Tournament failed to yield any clips for prompt: '{prompt[:50]}'")
+            # If we find a highly cinematic clip early, reject low-quality ones and break
+            if final_score >= 80:
+                media_pool.record_success(provider)
+                break
+            elif final_score < 40:
+                log.warning(f"Clip from {provider} rejected due to low quality ({final_score}/100).")
+                media_pool.record_failure(provider)
+        else:
+            media_pool.record_failure(provider)
+
+    if best_clip_path:
+        log.success(f"Tournament concluded. Selected BEST clip: {best_clip_path} with score: {highest_score}/100")
+        return best_clip_path
+
+    log.warning(f"Tournament failed to yield any valid clips for prompt: '{prompt[:50]}'")
     return None

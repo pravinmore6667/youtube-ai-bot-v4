@@ -78,7 +78,11 @@ async def get_channel_memory(channel_id: str) -> Dict[str, Any]:
         "best_upload_timing": "15:00 UTC",
         "editing_style": "Fast-paced, high energy",
         "thumbnail_style": "High contrast, neon accents",
-        "audience_preferences": "Action-oriented, short sentences"
+        "audience_preferences": "Action-oriented, short sentences",
+        "storytelling_structure": "Hook -> Context -> Climax -> Resolution",
+        "viral_hooks": ["Secret they don't want you to know", "Why you've been doing it wrong"],
+        "retention_history": [],
+        "personality": "Energetic, direct, and slightly mysterious"
     }
 
     if client:

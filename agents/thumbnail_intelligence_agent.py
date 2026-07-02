@@ -40,12 +40,19 @@ def analyze_thumbnail_cv(image_path: str) -> Dict[str, Any]:
                 faces_detected = len(results.detections)
                 face_confidence = float(results.detections[0].score[0])
 
+        # Emotional impact proxy based on face presence and contrast
+        emotional_impact_score = min(100, int((contrast * 0.5) + (faces_detected * 20) + (face_confidence * 10)))
+        # Mobile readability proxy based on high contrast and brightness balance
+        mobile_readability_score = min(100, int(contrast) if 50 < brightness < 200 else int(contrast * 0.7))
+
         return {
             "brightness": float(brightness),
             "contrast": float(contrast),
             "faces_detected": faces_detected,
             "face_confidence": face_confidence,
-            "is_aesthetic": bool(contrast > 40 and 50 < brightness < 200)
+            "is_aesthetic": bool(contrast > 40 and 50 < brightness < 200),
+            "emotional_impact_score": emotional_impact_score,
+            "mobile_readability_score": mobile_readability_score
         }
     except Exception as e:
         log.warning(f"CV analysis failed: {e}")
@@ -55,9 +62,10 @@ async def generate_intelligent_thumbnail(topic: Dict[str, Any]) -> str:
     """
     Analyze viral thumbnails, predict CTR, score thumbnails,
     detect emotional impact, optimize mobile readability, and perform
-    simulated A/B testing before generation.
+    simulated A/B testing before generation, utilizing the media pool for variants.
     """
     from agents.thumbnail_agent import generate_thumbnail
+    from providers.media_pool import media_pool
 
     topic_title = topic.get("title", "Untitled")
 
@@ -67,17 +75,24 @@ You are an Enterprise Thumbnail AI.
 Analyze the topic "{topic_title}" for a YouTube thumbnail.
 You need to conceptualize a thumbnail that maximizes CTR, conveys strong emotion,
 and reads well on mobile devices.
+Analyze viral thumbnails in this niche and propose multiple variants.
 Simulate an A/B test between two concepts and pick the winner.
 
 Return strict JSON:
 {{
     "winning_concept": str (Brief visual description),
+    "variant_concepts": [str],
     "emotion_target": str,
     "ctr_prediction": int (0-100),
     "mobile_readability_score": int (0-100)
 }}
 """
     log.info(f"Running Thumbnail Intelligence for: {topic_title}")
+
+    provider = media_pool.route_request("image", fallback_chain=["flux", "sdxl", "comfyui", "pollinations"])
+    topic["thumbnail_provider"] = provider
+    log.info(f"Selected media pool provider for thumbnail: {provider}")
+
     try:
         intelligence = await ask_json(prompt, is_fast=True)
         if intelligence and "winning_concept" in intelligence:
@@ -95,6 +110,12 @@ Return strict JSON:
     if thumb_path:
         cv_stats = analyze_thumbnail_cv(thumb_path)
         log.info(f"CV Thumbnail Analysis Results: {cv_stats}")
-        # In a real enterprise system, we might loop back and regenerate if CV stats are poor
+        if cv_stats.get("error"):
+            media_pool.record_failure(provider)
+        else:
+            media_pool.record_success(provider)
+            # In a real enterprise system, we might loop back and regenerate if CV stats are poor
+            if cv_stats.get("mobile_readability_score", 100) < 40 or cv_stats.get("emotional_impact_score", 100) < 30:
+                log.warning("Thumbnail failed quality checks. Triggering regeneration would happen here.")
 
     return thumb_path

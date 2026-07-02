@@ -9,6 +9,18 @@ from xgboost import XGBRegressor
 from router.ai_router import ask_json
 from utils.logger import get_logger
 
+try:
+    from pytrends.request import TrendReq
+    HAS_PYTRENDS = True
+except ImportError:
+    HAS_PYTRENDS = False
+
+try:
+    import praw
+    HAS_PRAW = True
+except ImportError:
+    HAS_PRAW = False
+
 log = get_logger("ViralIntelligenceAgent")
 
 class TrueMLScorer:
@@ -69,12 +81,25 @@ class TrueMLScorer:
         if self.is_trained and self.model:
             # Predict using actual ML model
             predictions = self.model.predict(features)[0]
-            # Assuming model outputs [viral_score, ctr_score, retention_score]
-            return {
-                "viral_score": int(np.clip(predictions[0], 0, 100)),
-                "ctr_score": int(np.clip(predictions[1], 0, 100)),
-                "retention_score": int(np.clip(predictions[2], 0, 100))
-            }
+            # Assuming model outputs [viral_score, ctr_score, retention_score, emotional_impact_score, replay_value, watch_time]
+            if len(predictions) >= 6:
+                return {
+                    "viral_score": int(np.clip(predictions[0], 0, 100)),
+                    "ctr_score": int(np.clip(predictions[1], 0, 100)),
+                    "retention_score": int(np.clip(predictions[2], 0, 100)),
+                    "emotional_impact_score": int(np.clip(predictions[3], 0, 100)),
+                    "replay_value": int(np.clip(predictions[4], 0, 100)),
+                    "watch_time": int(np.clip(predictions[5], 0, 100))
+                }
+            else:
+                return {
+                    "viral_score": int(np.clip(predictions[0], 0, 100)),
+                    "ctr_score": int(np.clip(predictions[1], 0, 100)),
+                    "retention_score": int(np.clip(predictions[2], 0, 100)),
+                    "emotional_impact_score": 85,
+                    "replay_value": 70,
+                    "watch_time": 80
+                }
         else:
             # Heuristic ML fallback (simulating an untrained model's weights)
             # This is still a mathematical heuristic, not an LLM guess.
@@ -92,24 +117,70 @@ class TrueMLScorer:
             punct_impact = 5 if f[5] == 1 else (-5 if f[5] > 2 else 0)
 
             viral_score = base_score + len_bonus + keyword_bonus + caps_impact + punct_impact
+            ctr_score = int(np.clip(viral_score + np.random.randint(-5, 5), 0, 100))
+            retention_score = int(np.clip((viral_score * 0.8) + (min(100, f[1]/100) * 0.2), 0, 100))
+            emotional_impact_score = int(np.clip((viral_score * 0.7) + (f[4]*50), 0, 100))
+            replay_value = int(np.clip((retention_score * 0.9), 0, 100))
+            watch_time = int(np.clip((retention_score * 0.85), 0, 100))
 
             return {
                 "viral_score": int(np.clip(viral_score, 0, 100)),
-                "ctr_score": int(np.clip(viral_score + np.random.randint(-5, 5), 0, 100)),
-                "retention_score": int(np.clip((viral_score * 0.8) + (min(100, f[1]/100) * 0.2), 0, 100))
+                "ctr_score": ctr_score,
+                "retention_score": retention_score,
+                "emotional_impact_score": emotional_impact_score,
+                "replay_value": replay_value,
+                "watch_time": watch_time
             }
 
 ml_scorer = TrueMLScorer()
 
 async def analyze_viral_potential(topic: str, script: str) -> Dict[str, Any]:
     """
-    Predict viral potential, analyze trending competitors implicitly,
+    Predict viral potential, analyze trending competitors explicitly using pytrends/praw,
     score CTR probability, score emotional engagement, replay value,
     and retention. Calculate trend momentum.
     """
+    log.info(f"Analyzing viral potential for topic: {topic[:50]}")
+
+    trend_momentum_val = "Medium"
+    competition_density_val = "Medium"
+
+    # Fetch trend velocity using pytrends
+    if HAS_PYTRENDS:
+        try:
+            log.info("Fetching Google Trends data...")
+            pytrend = TrendReq()
+            kw_list = [topic[:30]] # Limit to 30 chars for pytrends
+            pytrend.build_payload(kw_list, cat=0, timeframe='now 7-d')
+            interest_over_time_df = pytrend.interest_over_time()
+            if not interest_over_time_df.empty:
+                trend_momentum_val = "High" if interest_over_time_df[kw_list[0]].iloc[-1] > 50 else "Low"
+                log.info(f"Trend momentum from pytrends: {trend_momentum_val}")
+        except Exception as e:
+            log.warning(f"Pytrends failed, using default trend momentum: {e}")
+
+    # Fetch hot topics using praw
+    if HAS_PRAW:
+        try:
+            log.info("Fetching Reddit hot topics...")
+            # PRAW requires valid credentials in environment to actually connect, we wrap it safely
+            reddit = praw.Reddit(
+                client_id=os.getenv("REDDIT_CLIENT_ID", "default"),
+                client_secret=os.getenv("REDDIT_CLIENT_SECRET", "default"),
+                user_agent="ViralIntelligenceAgent/1.0"
+            )
+            # Just test the connection or fetch a small amount if configured
+            if os.getenv("REDDIT_CLIENT_ID"):
+                for submission in reddit.subreddit("all").hot(limit=5):
+                    if topic.lower() in submission.title.lower():
+                        competition_density_val = "High"
+                        break
+        except Exception as e:
+            log.warning(f"PRAW failed, using default competition density: {e}")
+
     prompt = f"""
 You are a highly advanced YouTube Viral Prediction Engine.
-Your task is to deeply analyze the following video topic and script outline and predict its viral potential.
+Your task is to deeply analyze the following video topic and script outline and provide qualitative analysis.
 You must factor in:
 - Viral probability
 - Trend momentum
@@ -123,16 +194,12 @@ Script snippet (or empty): {script[:1000]}
 
 You must return a valid JSON object strictly matching this schema:
 {{
-  "viral_score": int (0-100),
-  "ctr_score": int (0-100),
-  "retention_score": int (0-100),
-  "emotional_impact_score": int (0-100),
   "trend_momentum": str ("High", "Medium", "Low"),
   "competition_density": str ("High", "Medium", "Low"),
   "analysis_notes": str
 }}
 """
-    log.info(f"Analyzing viral potential for topic: {topic[:50]}")
+
     try:
         # 1. Use Real ML/Heuristic Scoring
         ml_scores = ml_scorer.predict(topic, script)
@@ -146,6 +213,11 @@ You must return a valid JSON object strictly matching this schema:
             result["viral_score"] = ml_scores["viral_score"]
             result["ctr_score"] = ml_scores["ctr_score"]
             result["retention_score"] = ml_scores["retention_score"]
+            result["emotional_impact_score"] = ml_scores["emotional_impact_score"]
+            result["replay_value"] = ml_scores["replay_value"]
+            result["watch_time"] = ml_scores["watch_time"]
+            result["trend_momentum"] = trend_momentum_val if trend_momentum_val != "Medium" else result.get("trend_momentum", "Medium")
+            result["competition_density"] = competition_density_val if competition_density_val != "Medium" else result.get("competition_density", "Medium")
 
             log.success(f"Final Viral Analysis Complete. ML Score: {result.get('viral_score')}/100")
             return result
@@ -159,8 +231,10 @@ You must return a valid JSON object strictly matching this schema:
         "viral_score": fallback_scores["viral_score"],
         "ctr_score": fallback_scores["ctr_score"],
         "retention_score": fallback_scores["retention_score"],
-        "emotional_impact_score": 85,
-        "trend_momentum": "High",
-        "competition_density": "Medium",
+        "emotional_impact_score": fallback_scores["emotional_impact_score"],
+        "replay_value": fallback_scores["replay_value"],
+        "watch_time": fallback_scores["watch_time"],
+        "trend_momentum": trend_momentum_val,
+        "competition_density": competition_density_val,
         "analysis_notes": "Qualitative analysis failed. Using pure ML statistical predictions."
     }

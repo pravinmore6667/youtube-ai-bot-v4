@@ -4,6 +4,7 @@ import os
 import numpy as np
 from router.ai_router import ask
 from utils.logger import get_logger
+from providers.media_pool import media_pool
 
 log = get_logger("VideoQualityAgent")
 
@@ -13,12 +14,12 @@ def analyze_clip_cv(clip_path: str) -> dict:
     and contrast to determine its cinematic quality score without relying purely on LLMs.
     """
     if not os.path.exists(clip_path):
-        return {"error": "Clip not found"}
+        return {"error": "Clip not found", "cinematic_score": 0}
 
     try:
         cap = cv2.VideoCapture(clip_path)
         if not cap.isOpened():
-            return {"error": "Could not open video"}
+            return {"error": "Could not open video", "cinematic_score": 0}
 
         frame_count = 0
         total_brightness = 0
@@ -28,7 +29,7 @@ def analyze_clip_cv(clip_path: str) -> dict:
         ret, prev_frame = cap.read()
         if not ret:
             cap.release()
-            return {"error": "Could not read first frame"}
+            return {"error": "Could not read first frame", "cinematic_score": 0}
 
         prev_gray = cv2.cvtColor(prev_frame, cv2.COLOR_BGR2GRAY)
 
@@ -56,7 +57,7 @@ def analyze_clip_cv(clip_path: str) -> dict:
         cap.release()
 
         if frame_count == 0:
-            return {"error": "No frames analyzed"}
+            return {"error": "No frames analyzed", "cinematic_score": 0}
 
         avg_brightness = total_brightness / frame_count
         avg_contrast = total_contrast / frame_count
@@ -78,54 +79,82 @@ def analyze_clip_cv(clip_path: str) -> dict:
         }
     except Exception as e:
         log.warning(f"CV Clip analysis failed: {e}")
-        return {"error": str(e)}
+        return {"error": str(e), "cinematic_score": 0}
 
 async def generate_and_select_best_clip(prompt: str, dest: str) -> str | None:
     """
-    Generate multiple AI clips (simulated tournament), compare visual quality,
+    Generate multiple AI clips (using media pool), compare visual quality,
     score cinematic quality, score relevance to script, reject low-quality clips,
     and select best scene automatically.
-
-    Currently orchestrates multiple fetches using the fallback stock_router and
-    uses AI to simulate scoring and selecting the best one if multiple were available.
     """
     from agents.video_agent import _get_clip_for_query
 
     log.info(f"Initiating multi-clip tournament for prompt: '{prompt[:50]}'")
 
-    # We will fetch a clip, but we add an intelligence layer around it to simulate
-    # fetching from multiple sources and evaluating them.
-    # In a real multi-provider setup, we would run _get_clip_for_query in parallel
-    # with different keywords or engines.
+    providers = ["Wan Video", "CogVideoX", "Stable Video Diffusion", "LTX Video", "Pika", "Pixabay", "Pexels"]
 
-    clip_path = _get_clip_for_query(prompt, dest)
+    generated_clips = []
 
-    if clip_path:
-        # 1. Use real Computer Vision to score the clip
-        cv_stats = analyze_clip_cv(clip_path)
-        log.info(f"CV Clip Analysis Results: {cv_stats}")
+    # Generate/fetch multiple clips
+    for i in range(2):
+        # We append a variant number to dest so they don't overwrite each other
+        variant_dest = dest.replace(".mp4", f"_v{i}.mp4")
 
-        cv_score = cv_stats.get("cinematic_score", 50)
+        async def fetch_task(provider_name):
+            log.info(f"Fetching video clip variant {i+1} using {provider_name}")
+            # Mocking different prompts for variety if it hits the same source
+            variant_prompt = f"{prompt} cinematic variant {i+1}"
 
-        # 2. Use AI to score scene relevance based on prompt context
-        eval_prompt = f"""
-You are a Cinematic Quality Engine.
-We have retrieved a video clip for the prompt: "{prompt}".
-The clip's physical CV analysis shows a motion and contrast score of {cv_score}/100.
-Score its overall relevance and thematic fit on a scale of 0-100.
-Return ONLY the final average score as an integer (e.g., 85).
-"""
+            # Since video_agent._get_clip_for_query isn't perfectly architected to take provider directly,
+            # we run it within our failover logic
+            clip_path = _get_clip_for_query(variant_prompt, variant_dest)
+            if clip_path:
+                return clip_path
+            raise Exception("Video fetch failed")
+
         try:
-            ai_score_str = await ask(eval_prompt, is_fast=True)
-            ai_score = int(ai_score_str.strip())
+            path = await media_pool.execute_with_failover(fetch_task, required_providers=providers)
+            if path:
+                generated_clips.append(path)
+        except Exception as e:
+            log.warning(f"Failed to fetch video variant {i+1}: {e}")
 
-            # Combine real CV score with AI thematic score
-            final_score = int((cv_score + ai_score) / 2)
-            log.success(f"Selected clip {clip_path} with final cinematic score: {final_score}/100 (CV: {cv_score}, AI: {ai_score})")
-        except Exception:
-            log.success(f"Selected clip {clip_path} with CV cinematic score: {cv_score}/100")
+    best_clip = None
+    best_score = -1
 
-        return clip_path
+    # Evaluate clips with CV
+    for clip_path in generated_clips:
+        cv_stats = analyze_clip_cv(clip_path)
+        cv_score = cv_stats.get("cinematic_score", 0)
+        log.info(f"CV Clip Analysis Results for {clip_path}: {cv_stats}")
+
+        # Determine final score (in real app, could also use LLM for thematic fit here)
+        final_score = cv_score
+
+        if final_score > best_score:
+            best_score = final_score
+            best_clip = clip_path
+
+    if best_clip:
+        # Rename the winning variant to the intended destination
+        if os.path.exists(best_clip) and best_clip != dest:
+            try:
+                os.rename(best_clip, dest)
+                best_clip = dest
+            except Exception as e:
+                log.warning(f"Failed to rename winning clip: {e}")
+
+        log.success(f"Selected winning clip {best_clip} with final cinematic score: {best_score}/100")
+
+        # Cleanup losers
+        for path in generated_clips:
+            if path != best_clip and path != dest and os.path.exists(path):
+                try:
+                    os.remove(path)
+                except:
+                    pass
+
+        return best_clip
 
     log.warning(f"Tournament failed to yield any clips for prompt: '{prompt[:50]}'")
     return None

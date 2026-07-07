@@ -36,15 +36,24 @@ Return a valid JSON object strictly matching this schema:
 """
 
     log.info(f"Making autonomous decisions for: {topic_or_niche[:50]}")
-    try:
-        decision = await ask_json(prompt, is_fast=True)
-        if decision and "target_length" in decision:
-            log.success("Successfully generated autonomous decisions.")
-            return decision
-    except Exception as e:
-        log.warning(f"AI Decision making failed, falling back to heuristics: {e}")
 
-    # Heuristic fallback if AI fails
+    last_error = None
+    for attempt in range(3):
+        try:
+            # We pass is_fast=False to give the AI more time/tokens to reason well if needed
+            decision = await ask_json(prompt, is_fast=False)
+            if decision and "target_length" in decision:
+                log.success("Successfully generated autonomous decisions.")
+                return decision
+        except Exception as e:
+            log.warning(f"AI Decision making failed on attempt {attempt+1}: {e}")
+            last_error = e
+            # Small delay before retry
+            await asyncio.sleep(2)
+
+    log.error(f"Failed to generate autonomous decisions after 3 attempts. Error: {last_error}")
+
+    # Very last resort fallback
     result = {}
     if isinstance(context, dict):
         result = dict(context)

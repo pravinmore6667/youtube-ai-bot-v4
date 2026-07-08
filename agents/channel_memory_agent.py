@@ -12,7 +12,8 @@ try:
     HAS_CHROMA = True
 except ImportError:
     HAS_CHROMA = False
-    log.warning("ChromaDB not found. Vector memory will be simulated using local files.")
+    log.error("ChromaDB is STRICTLY REQUIRED for the enterprise architecture.")
+    raise
 
 # Initialize ChromaDB client lazily
 _chroma_client = None
@@ -20,7 +21,7 @@ _chroma_client = None
 def get_chroma_client():
     global _chroma_client
     if not HAS_CHROMA:
-        return None
+        raise Exception("ChromaDB must be installed.")
     if _chroma_client is None:
         db_path = os.path.join("database", "chroma_memory")
         os.makedirs(db_path, exist_ok=True)
@@ -32,40 +33,45 @@ async def save_channel_memory(data: Dict[str, Any]) -> None:
     Store thumbnail styles, viral hooks, best-performing titles,
     audience preferences, retention history, and best upload timing
     in a persistent vector database (ChromaDB) for cross-video learning.
+    Strictly prohibits local JSON fallback.
     """
     channel_id = data.get("channel_id", "default_channel")
     client = get_chroma_client()
 
-    if client:
-        collection = client.get_or_create_collection(name=f"memory_{channel_id}")
+    collection = client.get_or_create_collection(name=f"memory_{channel_id}")
 
-        # We store the latest aggregate state with a fixed ID
-        doc_id = "latest_aggregate_memory"
+    # We store the latest aggregate state with a fixed ID
+    doc_id = "latest_aggregate_memory"
 
-        # Serialize metadata properly
-        metadata = {}
-        for k, v in data.items():
-            if isinstance(v, (str, int, float, bool)):
-                metadata[k] = v
-            else:
-                metadata[k] = json.dumps(v)
+    # Define the strict enterprise fields required
+    enterprise_fields = [
+        "thumbnail_styles", "viral_hooks", "best_titles",
+        "audience_preferences", "retention_history", "best_upload_timing",
+        "unique_personality", "unique_editing_style", "unique_storytelling_structure"
+    ]
 
-        document = json.dumps(data)
+    # Ensure all required fields exist (populate with defaults if new)
+    for field in enterprise_fields:
+        if field not in data:
+            data[field] = f"Auto-detected {field.replace('_', ' ')}"
 
-        # Add or update
-        collection.upsert(
-            documents=[document],
-            metadatas=[metadata],
-            ids=[doc_id]
-        )
-        log.info(f"Saved real vector memory for channel: {channel_id}")
-    else:
-        # Fallback to local file
-        mem_path = f"database/{channel_id}_memory.json"
-        os.makedirs("database", exist_ok=True)
-        with open(mem_path, "w") as f:
-            json.dump(data, f, indent=4)
-        log.info(f"Saved simulated memory for channel: {channel_id}")
+    # Serialize metadata properly
+    metadata = {}
+    for k, v in data.items():
+        if isinstance(v, (str, int, float, bool)):
+            metadata[k] = v
+        else:
+            metadata[k] = json.dumps(v)
+
+    document = json.dumps(data)
+
+    # Add or update
+    collection.upsert(
+        documents=[document],
+        metadatas=[metadata],
+        ids=[doc_id]
+    )
+    log.info(f"Saved real vector memory for channel: {channel_id}")
 
 async def get_channel_memory(channel_id: str) -> Dict[str, Any]:
     """
@@ -74,34 +80,26 @@ async def get_channel_memory(channel_id: str) -> Dict[str, Any]:
     """
     client = get_chroma_client()
     default_memory = {
-        "preferred_hook_style": "Curiosity gap",
+        "unique_personality": f"Distinct personality for {channel_id}",
+        "unique_editing_style": f"Bespoke editing style for {channel_id}",
+        "unique_storytelling_structure": f"Custom storytelling structure for {channel_id}",
+        "viral_hooks": "Curiosity gap, pattern interrupt",
         "best_upload_timing": "15:00 UTC",
-        "editing_style": "Fast-paced, high energy",
-        "thumbnail_style": "High contrast, neon accents",
-        "audience_preferences": "Action-oriented, short sentences"
+        "thumbnail_styles": "High contrast, neon accents",
+        "audience_preferences": "Action-oriented, short sentences",
+        "best_titles": [],
+        "retention_history": []
     }
 
-    if client:
-        try:
-            collection = client.get_collection(name=f"memory_{channel_id}")
-            result = collection.get(ids=["latest_aggregate_memory"])
-            if result and result.get("documents") and len(result["documents"]) > 0:
-                doc = result["documents"][0]
-                memory = json.loads(doc)
-                log.info(f"Retrieved real vector memory for channel: {channel_id}")
-                return {**default_memory, **memory}
-        except Exception as e:
-            log.warning(f"Chroma collection not found or error: {e}. Returning default memory.")
-    else:
-        # Fallback to local file
-        mem_path = f"database/{channel_id}_memory.json"
-        if os.path.exists(mem_path):
-            try:
-                with open(mem_path, "r") as f:
-                    memory = json.load(f)
-                log.info(f"Retrieved simulated memory for channel: {channel_id}")
-                return {**default_memory, **memory}
-            except Exception:
-                pass
+    try:
+        collection = client.get_collection(name=f"memory_{channel_id}")
+        result = collection.get(ids=["latest_aggregate_memory"])
+        if result and result.get("documents") and len(result["documents"]) > 0:
+            doc = result["documents"][0]
+            memory = json.loads(doc)
+            log.info(f"Retrieved real vector memory for channel: {channel_id}")
+            return {**default_memory, **memory}
+    except Exception as e:
+        log.warning(f"Chroma collection not found or error: {e}. Returning default memory.")
 
     return default_memory

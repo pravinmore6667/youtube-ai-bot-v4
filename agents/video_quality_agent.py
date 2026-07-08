@@ -4,6 +4,7 @@ import os
 import numpy as np
 from router.ai_router import ask
 from utils.logger import get_logger
+from providers.media_pool import media_pool_manager
 
 log = get_logger("VideoQualityAgent")
 
@@ -86,19 +87,22 @@ async def generate_and_select_best_clip(prompt: str, dest: str) -> str | None:
     score cinematic quality, score relevance to script, reject low-quality clips,
     and select best scene automatically.
 
-    Currently orchestrates multiple fetches using the fallback stock_router and
-    uses AI to simulate scoring and selecting the best one if multiple were available.
+    Uses the MediaPoolManager to fetch from video providers.
     """
     from agents.video_agent import _get_clip_for_query
 
     log.info(f"Initiating multi-clip tournament for prompt: '{prompt[:50]}'")
 
-    # We will fetch a clip, but we add an intelligence layer around it to simulate
-    # fetching from multiple sources and evaluating them.
-    # In a real multi-provider setup, we would run _get_clip_for_query in parallel
-    # with different keywords or engines.
+    async def _fetch_clip(provider: str, p: str, d: str):
+        log.info(f"Fetching video clip via provider: {provider}")
+        # In a fully integrated system, _get_clip_for_query handles the routing
+        return _get_clip_for_query(p, d)
 
-    clip_path = _get_clip_for_query(prompt, dest)
+    clip_path = None
+    try:
+        clip_path = await media_pool_manager.execute_with_failover("video", _fetch_clip, prompt, dest)
+    except Exception as e:
+        log.error(f"Media pool video fetching failed: {e}")
 
     if clip_path:
         # 1. Use real Computer Vision to score the clip

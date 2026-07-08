@@ -20,10 +20,11 @@ Based on the current topic/niche: "{topic_or_niche}"
 
 You need to make real autonomous decisions. Consider:
 - Upload timing based on general US/Global peak engagement times for this niche.
-- Video length (in seconds) tailored to maximize retention for this specific topic (usually between 300 and 600 seconds).
+- Video length (in seconds) tailored to maximize retention for this specific topic (Target script length is 800-1200 words, ~300-420 seconds).
 - Editing pacing (e.g. "Fast-paced, cut every 2 seconds", "Moderate, emphasize emotion").
 - A highly clickable title.
 - A strong thumbnail concept.
+- The best niche expansion (a related sub-topic to cover next).
 
 Return a valid JSON object strictly matching this schema:
 {{
@@ -31,7 +32,9 @@ Return a valid JSON object strictly matching this schema:
     "thumbnail_concept": str,
     "upload_timing": str (e.g., "17:00 UTC"),
     "target_length": int (in seconds),
-    "pacing": str
+    "pacing": str,
+    "provider_preference": str (e.g., "gemini", "ollama"),
+    "niche_expansion": str
 }}
 """
 
@@ -39,6 +42,13 @@ Return a valid JSON object strictly matching this schema:
     try:
         decision = await ask_json(prompt, is_fast=True)
         if decision and "target_length" in decision:
+
+            # Enforce 5-7 minute video rule (300-420 seconds)
+            if decision["target_length"] < 300:
+                decision["target_length"] = 300
+            elif decision["target_length"] > 420:
+                decision["target_length"] = 420
+
             log.success("Successfully generated autonomous decisions.")
             return decision
     except Exception as e:
@@ -55,4 +65,6 @@ Return a valid JSON object strictly matching this schema:
     result["target_length"] = 420
     result["pacing"] = "Fast-paced, pattern interrupt every 15s"
     result["thumbnail_concept"] = f"Shocking revelation about {topic_or_niche}"
+    result["provider_preference"] = "gemini"
+    result["niche_expansion"] = "Broader industry trends"
     return result
